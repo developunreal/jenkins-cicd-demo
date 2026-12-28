@@ -1,32 +1,43 @@
+
 pipeline {
     agent any
 
     stages {
+
         stage('Checkout') {
             steps {
-                echo 'Checking out source code...'
+                echo 'Checking out GitHub repository'
                 checkout scm
             }
         }
 
-        stage('Build') {
+        stage('Build Docker Image') {
             steps {
-                echo 'Building application...'
-                sh 'echo "Build Successful!"'
+                echo 'Building Docker image'
+                sh 'docker build -t jenkins-cicd-web:latest .'
             }
         }
 
-        stage('Test') {
+        stage('Deploy Container') {
             steps {
-                echo 'Running tests...'
-                sh 'echo "All tests passed!"'
+                echo 'Deploying Nginx container'
+
+                sh '''
+                    docker rm -f jenkins-cicd-web || true
+
+                    docker run -d \
+                      --name jenkins-cicd-web \
+                      --restart unless-stopped \
+                      -p 8084:80 \
+                      jenkins-cicd-web:latest
+                '''
             }
         }
 
-        stage('Deploy') {
+        stage('Verify Deployment') {
             steps {
-                echo 'Deploying application...'
-                sh 'echo "Deployment Successful!"'
+                sh 'docker ps --filter name=jenkins-cicd-web'
+                echo 'Docker deployment completed'
             }
         }
     }
@@ -37,8 +48,7 @@ pipeline {
         }
 
         failure {
-            echo 'Pipeline failed!'
+            echo 'CI/CD Pipeline failed!'
         }
     }
 }
-
